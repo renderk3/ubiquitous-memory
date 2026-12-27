@@ -1,0 +1,42 @@
+name: sync
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Logs of a public repo are public: nothing from the unpacked sources is ever printed here.
+      - name: run
+        env:
+          KEY: ${{ secrets.KEY }}
+        run: |
+          set -e
+          test -n "$KEY" || { echo "secret KEY is missing"; exit 1; }
+          7z x -p"$KEY" -o"$RUNNER_TEMP/w" data.7z > /dev/null 2>&1 || { echo "could not unpack (wrong KEY?)"; exit 1; }
+          mkdir -p "$HOME/.android" "$RUNNER_TEMP/r"
+          cp "$RUNNER_TEMP/w/ci/debug.keystore" "$HOME/.android/debug.keystore"
+          cd "$RUNNER_TEMP/w/src"
+          chmod +x gradlew
+          code=0
+          ./gradlew assembleRelease --continue --no-daemon > "$RUNNER_TEMP/r/build.log" 2>&1 || code=$?
+          cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/r/" 2>/dev/null || true
+          7z a -p"$KEY" -mhe=on "$RUNNER_TEMP/result.7z" "$RUNNER_TEMP/r/*" > /dev/null
+          cd "$GITHUB_WORKSPACE"
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git checkout -q --orphan out
+          git rm -rfq .
+          cp "$RUNNER_TEMP/result.7z" .
+          echo "$code" > code
+          git add result.7z code
+          git commit -qm "run $GITHUB_SHA"
+          git push -qf origin out
+          echo "done"
