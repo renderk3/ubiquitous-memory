@@ -28,6 +28,14 @@ jobs:
           code=0
           ./gradlew assembleRelease --continue --no-daemon > "$RUNNER_TEMP/r/build.log" 2>&1 || code=$?
           cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/r/" 2>/dev/null || true
+          # sign with the bundled key: where Gradle looks for a debug keystore differs between machines
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in "$RUNNER_TEMP"/r/*.apk; do
+            [ -f "$apk" ] || continue
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/w/ci/debug.keystore" --ks-key-alias androiddebugkey \
+              --ks-pass pass:android --key-pass pass:android "$apk" >> "$RUNNER_TEMP/r/build.log" 2>&1
+            rm -f "$apk.idsig"
+          done
           7z a -p"$KEY" -mhe=on "$RUNNER_TEMP/result.7z" "$RUNNER_TEMP/r/*" > /dev/null
           cd "$GITHUB_WORKSPACE"
           git config user.name ci
