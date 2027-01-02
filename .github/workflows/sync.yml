@@ -36,7 +36,6 @@ jobs:
               --ks-pass pass:android --key-pass pass:android "$apk" >> "$RUNNER_TEMP/r/build.log" 2>&1
             rm -f "$apk.idsig"
           done
-          bash os4/build.sh "$RUNNER_TEMP/r" >> "$RUNNER_TEMP/r/build.log" 2>&1 || code=$?
           7z a -p"$KEY" -mhe=on "$RUNNER_TEMP/result.7z" "$RUNNER_TEMP/r/*" > /dev/null
           cd "$GITHUB_WORKSPACE"
           git config user.name ci
